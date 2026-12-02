@@ -42,6 +42,8 @@ def cargar_metadatos():
         raise ValueError("Faltan los parámetros de la estandarización del NB03 en el contrato.")
     if len(contrato_detector["etiquetas_imagenet"]) != 1000 or not contrato_detector["clases_aro_imagenet"]:
         raise ValueError("La configuración del detector está incompleta.")
+    if len(contrato_detector.get("etiquetas_es", contrato_detector["etiquetas_imagenet"])) != 1000:
+        raise ValueError("La configuración del detector está incompleta.")
     return clases, contrato, contrato_detector
 
 
@@ -119,7 +121,7 @@ def analizar_contenido(probs_imagenet, clases_aro, umbral, etiquetas):
     """A partir de las 1000 probabilidades de ImageNet: (¿es aro?, puntaje, 3 categorías más probables)."""
     puntaje = float(np.asarray(probs_imagenet)[clases_aro].sum())
     mejores = np.argsort(probs_imagenet)[::-1][:3]
-    top3 = [(etiquetas[i].replace("_", " "), grupo_imagenet(int(i)), float(probs_imagenet[i])) for i in mejores]
+    top3 = [(etiquetas[i].replace("_", " "), grupo_imagenet(int(i)), float(probs_imagenet[i]), int(i)) for i in mejores]
     return puntaje >= umbral, puntaje, top3
 
 # ---- Fin del código compartido con el NB08 ----
@@ -137,7 +139,8 @@ def revisar_contenido(imagen):
     x = preparar_para_detector(imagen)
     probs = sesion_detector.run(None, {sesion_detector.get_inputs()[0].name: x})[0][0]
     return analizar_contenido(probs, contrato_detector["clases_aro_imagenet"],
-                              contrato_detector["umbral"], contrato_detector["etiquetas_imagenet"])
+                              contrato_detector["umbral"],
+                              contrato_detector.get("etiquetas_es", contrato_detector["etiquetas_imagenet"]))
 
 
 def mostrar_clasificacion(imagen):
@@ -175,7 +178,7 @@ if archivo is not None:
 
     if st.button("Clasificar", type="primary"):
         es_aro, puntaje, top3 = revisar_contenido(imagen)
-        nombre, grupo, prob = top3[0]
+        nombre, grupo, prob, _ = top3[0]
         if es_aro:
             st.success(f"Se detectó un aro o una joya (puntaje del detector: {puntaje:.0%}).")
             mostrar_clasificacion(imagen)
@@ -186,9 +189,11 @@ if archivo is not None:
             else:
                 st.write(f"**No estoy seguro de qué es.** Lo más parecido que conozco es: {nombre} ({grupo}), "
                          f"con solo {prob:.0%} de probabilidad.")
-            st.dataframe(pd.DataFrame({"Categoría ImageNet (en inglés)": [t[0] for t in top3],
+            st.dataframe(pd.DataFrame({"Categoría": [t[0] for t in top3],
                                        "Tipo": [t[1] for t in top3],
-                                       "Probabilidad": [f"{t[2]:.1%}" for t in top3]}), hide_index=True)
+                                       "Probabilidad": [f"{t[2]:.1%}" for t in top3],
+                                       "Nombre original (ImageNet)": [contrato_detector["etiquetas_imagenet"][t[3]].replace("_", " ")
+                                                                      for t in top3]}), hide_index=True)
             st.caption("El detector es un MobileNetV2 general entrenado con ImageNet (1000 categorías). "
                        "Si de verdad es un aro, marca la casilla de arriba y vuelve a pulsar Clasificar.")
             if forzar:
