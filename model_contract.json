@@ -1,0 +1,29 @@
+{
+  "input_shape": [
+    1,
+    224,
+    224,
+    3
+  ],
+  "tipo_entrada": "float32",
+  "canales": "RGB",
+  "rango_pixeles": "0 a 255 (NO dividir por 255: el modelo normaliza internamente a [-1, 1])",
+  "preprocesamiento": [
+    "1. Convertir a RGB sobre fondo blanco",
+    "2. Recortar el fondo blanco (pixel de fondo: los 3 canales > umbral_fondo), margen alrededor del aro",
+    "3. Hacer la imagen cuadrada rellenando con blanco (centrada)",
+    "4. Reducir a resolucion_comun x resolucion_comun (LANCZOS) y ampliar a tamano_final (BICUBIC)",
+    "5. float32, agregar dimensión de lote"
+  ],
+  "parametros_estandarizacion": {
+    "umbral_fondo": 235,
+    "margen": 0.06,
+    "resolucion_comun": 64,
+    "tamano_final": 224
+  },
+  "clases": [
+    "artificial",
+    "oro",
+    "plata"
+  ]
+}
